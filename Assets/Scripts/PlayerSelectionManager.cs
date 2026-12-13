@@ -1,133 +1,62 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using Photon.Pun;
 using TMPro;
 
 public class PlayerSelectionManager : MonoBehaviour
 {
-
     public Transform playerSwitcherTransform;
-
     public GameObject[] spinnerTopModels;
-   
-
-
     public int playerSelectionNumber;
-
 
     [Header("UI")]
     public TextMeshProUGUI playerModelType_Text;
     public Button next_Button;
     public Button previous_Button;
-
-
     public GameObject uI_Selection;
     public GameObject uI_AfterSelection;
 
+    private bool rotating;
+    private bool loadingScene;
 
-
-    #region UNITY Methods
-
-    // Start is called before the first frame update
-    void Start()
+    private void Start()
     {
-
         uI_Selection.SetActive(true);
         uI_AfterSelection.SetActive(false);
-
-
-        playerSelectionNumber = 0;
+        playerSelectionNumber = Mathf.Clamp(MultiplayerARSpinnerTopGame.SelectedSpinner, 0, spinnerTopModels.Length - 1);
+        playerSwitcherTransform.rotation *= Quaternion.Euler(0, 90 * playerSelectionNumber, 0);
+        ShowModelType();
     }
 
-    // Update is called once per frame
-    void Update()
+    public void NextPlayer() => SwitchSpinner(1);
+    public void PreviousPlayer() => SwitchSpinner(-1);
+
+    private void SwitchSpinner(int direction)
     {
-        
-    }
-    #endregion
+        if (rotating)
+        {
+            return;
+        }
 
-    #region UI Callback Methods
-    public void NextPlayer()
+        playerSelectionNumber = (playerSelectionNumber + direction + spinnerTopModels.Length) % spinnerTopModels.Length;
+        ShowModelType();
+        StartCoroutine(Rotate(90 * direction));
+    }
+
+    private void ShowModelType()
     {
-        playerSelectionNumber += 1;
-
-        if (playerSelectionNumber >= spinnerTopModels.Length)
-        {
-            playerSelectionNumber = 0;
-        }
-        Debug.Log(playerSelectionNumber);
-
-
-        next_Button.enabled = false;
-        previous_Button.enabled = false;
-
-        StartCoroutine(Rotate(Vector3.up, playerSwitcherTransform ,90, 1.0f));
-
-        if (playerSelectionNumber == 0 || playerSelectionNumber == 1)
-        {
-            //This means the player model type is ATTACK.
-            playerModelType_Text.text = "Attack";
-
-        }
-        else
-        {
-            //This means the player model type is DEFEND.
-            playerModelType_Text.text = "Defend";
-
-        }
-
-
-
-
+        playerModelType_Text.text = playerSelectionNumber < 2 ? "Attack" : "Defend";
     }
-
-    public void PreviousPlayer()
-    {
-
-        playerSelectionNumber -= 1;
-        if (playerSelectionNumber < 0)
-        {
-            playerSelectionNumber = spinnerTopModels.Length - 1;
-        }
-        Debug.Log(playerSelectionNumber);
-
-
-
-        next_Button.enabled = false;
-        previous_Button.enabled = false;
-
-
-        StartCoroutine(Rotate(Vector3.up, playerSwitcherTransform, -90, 1.0f));
-
-        if (playerSelectionNumber == 0 || playerSelectionNumber == 1)
-        {
-            //This means the player model type is ATTACK.
-            playerModelType_Text.text = "Attack";
-
-        }
-        else
-        {
-            //This means the player model type is DEFEND.
-            playerModelType_Text.text = "Defend";
-
-        }
-
-
-    }
-
-
 
     public void OnSelectButtonClicked()
     {
-
+        if (rotating)
+        {
+            return;
+        }
+        PlayerProfiles.RememberSpinner(playerSelectionNumber);
         uI_Selection.SetActive(false);
         uI_AfterSelection.SetActive(true);
-
-
-        ExitGames.Client.Photon.Hashtable playerSelectionProp = new ExitGames.Client.Photon.Hashtable { { MultiplayerARSpinnerTopGame.PLAYER_SELECTION_NUMBER, playerSelectionNumber } };
-        PhotonNetwork.LocalPlayer.SetCustomProperties(playerSelectionProp); 
     }
 
     public void OnReSelectButtonClicked()
@@ -136,46 +65,37 @@ public class PlayerSelectionManager : MonoBehaviour
         uI_AfterSelection.SetActive(false);
     }
 
-    public void OnBattleButtonClicked()
+    public void OnBattleButtonClicked() => Load("Scene_Gameplay");
+    public void OnBackButtonClicked() => Load("Scene_Lobby");
+
+    private void Load(string scene)
     {
-
-        SceneLoader.Instance.LoadScene("Scene_Gameplay");
-
-    }
-
-    public void OnBackButtonClicked()
-    {
-        SceneLoader.Instance.LoadScene("Scene_Lobby");
-    }
-
-    #endregion
-
-
-    #region Private Methods
-    IEnumerator Rotate(Vector3 axis, Transform transformToRotate, float angle, float duration = 1.0f)
-    {
-
-        Quaternion originalRotation = transformToRotate.rotation;
-        Quaternion finalRotation = transformToRotate.rotation*Quaternion.Euler(axis*angle);
-
-        float elapsedTime = 0.0f;
-        while (elapsedTime < duration)
+        if (!loadingScene)
         {
-            transformToRotate.rotation = Quaternion.Slerp(originalRotation, finalRotation,elapsedTime/duration);
-            elapsedTime += Time.deltaTime;
+            loadingScene = true;
+            SceneLoader.Instance.LoadScene(scene);
+        }
+    }
+
+    private IEnumerator Rotate(float angle)
+    {
+        rotating = true;
+        next_Button.interactable = false;
+        previous_Button.interactable = false;
+        Quaternion initial = playerSwitcherTransform.rotation;
+        Quaternion target = initial * Quaternion.Euler(0, angle, 0);
+        const float duration = 1f;
+        float elapsed = 0;
+        while (elapsed < duration)
+        {
+            playerSwitcherTransform.rotation = Quaternion.Slerp(initial, target, elapsed / duration);
+            elapsed += Time.deltaTime;
             yield return null;
         }
 
-        transformToRotate.rotation = finalRotation;
-
-        next_Button.enabled = true;
-        previous_Button.enabled = true;
-
-
+        playerSwitcherTransform.rotation = target;
+        next_Button.interactable = true;
+        previous_Button.interactable = true;
+        rotating = false;
     }
-
-
-    #endregion
-
-
 }

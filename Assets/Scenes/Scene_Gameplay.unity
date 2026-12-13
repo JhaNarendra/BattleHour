@@ -2224,6 +2224,7 @@ MonoBehaviour:
   uI_InformPanelGameobject: {fileID: 212251898}
   uI_InformText: {fileID: 243443568}
   searchForGamesButtonGameobject: {fileID: 623289035}
+  spawnManager: {fileID: 415973140}
 --- !u!4 &1522017326
 Transform:
   m_ObjectHideFlags: 0

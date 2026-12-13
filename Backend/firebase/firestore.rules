@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /players/{uid} {
+      function isVerifiedOwner() {
+        return request.auth != null
+          && request.auth.uid == uid
+          && request.auth.token.email_verified == true;
+      }
+
+      function validProfile() {
+        return request.resource.data.keys().hasAll(['displayName', 'selectedSpinner'])
+          && request.resource.data.keys().hasOnly(['displayName', 'selectedSpinner'])
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() > 0
+          && request.resource.data.displayName.size() <= 24
+          && request.resource.data.selectedSpinner is int
+          && request.resource.data.selectedSpinner >= 0
+          && request.resource.data.selectedSpinner < 4;
+      }
+
+      allow get: if isVerifiedOwner();
+      allow create, update: if isVerifiedOwner() && validProfile();
+    }
+  }
+}

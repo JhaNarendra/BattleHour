@@ -2167,6 +2167,7 @@ MonoBehaviour:
   uI_LobbyGameobject: {fileID: 678248421}
   uI_3DGameobject: {fileID: 213413509}
   uI_ConnectionStatusGameobject: {fileID: 644936267}
+  titleFont: {fileID: 12800000, guid: fc76f944702d372449f68129a076dd71, type: 3}
   connectionStatusText: {fileID: 1209188605}
   showConnectionStatus: 0
 --- !u!4 &1473018832

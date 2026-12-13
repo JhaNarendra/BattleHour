@@ -306,10 +306,10 @@ GameObject:
   - component: {fileID: 2523371896380985824}
   - component: {fileID: 1565592196}
   - component: {fileID: 794256700}
-  - component: {fileID: 4565408384030657252}
   - component: {fileID: 6460558615417309282}
-  - component: {fileID: 6880351004322092304}
   - component: {fileID: 5945859062599305887}
+  - component: {fileID: 5211082566589755483}
+  - component: {fileID: 8846753131479517426}
   m_Layer: 0
   m_Name: Player1_Attacker
   m_TagString: Player
@@ -383,7 +383,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2523371896380985836}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0333a28d19e9056469152351aaddd736, type: 3}
   m_Name: 
@@ -407,7 +407,7 @@ MonoBehaviour:
   spinSpeed: 3600
   doSpin: 1
   playerGraphics: {fileID: 2523371895095917476}
---- !u!114 &4565408384030657252
+--- !u!114 &5211082566589755483
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -416,19 +416,59 @@ MonoBehaviour:
   m_GameObject: {fileID: 2523371896380985836}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
-  ObservedComponentsFoldoutOpen: 1
-  Group: 0
-  prefixField: -1
-  Synchronization: 3
-  OwnershipTransfer: 0
-  ObservedComponents:
-  - {fileID: 6880351004322092304}
-  viewIdField: 0
-  InstantiationId: 0
-  isRuntimeInstantiated: 0
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1596573330
+  SendPriority: 1
+  EnableInterpolation: 1
+  Flags: 262402
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 8846753131479517426}
+  - {fileID: 6460558615417309282}
+  - {fileID: 5945859062599305887}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &8846753131479517426
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2523371896380985836}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  ConfigFlags: 0
+  PhysicsSettings:
+    ForecastEnabled: 1
+    DebugPhysics: 0
+    GravityForecast: 2
+    MaxExtrapolationTime: 0.15
+    MinLinearDetectedError: 0.02
+    MinAngularDetectedError: 3
+    MaxLinearError: 0
+    MaxAngularError: 0
+    LowCorrectionProgressThreshold: 0.015
+    HighErrorSimilarityThreshold: 1
+    MaxErrorTotalTime: 0.5
+    MaxRemoteSleepIgnoreTime: 0.5
+    ErrorCorrectionType: 0
+    LinearVelCorrectionMul: 1
+    AngularVelCorrectionMul: 1
+    PositionCorrectionLerp: 0.15
+    RotationCorrectionLerp: 0.15
+    Spring: 75
+    Damper: 2
+    MinImpactfulCollisionAlignment: 0.3
+    ImpactStartCorrectionTime: 0.1
+    ImpactCorrectionTimeComplete: 0.3
 --- !u!114 &6460558615417309282
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -442,22 +482,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   playerNameText: {fileID: 2523371896480695254}
---- !u!114 &6880351004322092304
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2523371896380985836}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b4eca94221b8f8c4eb684882d695ebf2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  synchronizeVelocity: 1
-  synchronizeAngularVelocity: 1
-  isTeleportEnabled: 1
-  teleportIfDistanceGreaterThan: 1
+  _PlayerName:
+    _length: 0
+    _data:
+      Data: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 --- !u!114 &5945859062599305887
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -477,12 +505,13 @@ MonoBehaviour:
   spinSpeedBar_Image: {fileID: 2523371896873197419}
   spinSpeedRatio_Text: {fileID: 4278660854099477796}
   common_Damage_Coefficient: 0.04
-  isAttacker: 0
   isDefender: 0
   doDamage_Coefficient_Attacker: 10
   getDamaged_Coefficient_Attacker: 1.2
   doDamage_Coefficient_Defender: 0.75
   getDamaged_Coefficient_Defender: 0.2
+  _SpinSpeed: 0
+  _TravelSpeed: 0
 --- !u!1 &2523371896480695252
 GameObject:
   m_ObjectHideFlags: 0

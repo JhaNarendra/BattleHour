@@ -1,7 +1,17 @@
-﻿
+﻿using UnityEngine;
 
-public class MultiplayerARSpinnerTopGame
+public static class MultiplayerARSpinnerTopGame
 {
-    public const string PLAYER_SELECTION_NUMBER = "Player_Selection_Number";
+    public static string PlayerName { get; set; }
+    public static int SelectedSpinner { get; set; }
+    public static FriendMatch Match { get; set; }
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetSelection()
+    {
+        PlayerName = null;
+        SelectedSpinner = 0;
+        Match = default;
+        PlayerProfiles.ResetSession();
+    }
 }

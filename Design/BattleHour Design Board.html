@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BattleHour — Spinner Design & Progression</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --background: #101218;
+    --panel: #181d26;
+    --raised: #202633;
+    --text: #f3f4f6;
+    --muted: #acb8cb;
+    --line: #333e51;
+    --amber: #ffbf66;
+    --cyan: #94d9f8;
+    --mint: #9ae5ca;
+    --purple: #d2b3ff;
+    --narrow: "Bahnschrift SemiCondensed", "Arial Narrow", "Segoe UI", sans-serif;
+    --mono: "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--background); color: var(--text); font: 16px/1.5 "Segoe UI", sans-serif; }
+  a { color: inherit; }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--cyan); outline-offset: 4px; }
+  h1, h2, h3, p, figure { margin: 0; }
+  h1, h2, h3, strong { line-height: 1.12; }
+  h1, h2, h3, .brand { font-family: var(--narrow); }
+  .wrap { width: min(1220px, 100% - 64px); margin-inline: auto; }
+  .mast { border-bottom: 1px solid var(--line); }
+  .mast .wrap { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { text-decoration: none; letter-spacing: .14em; color: var(--amber); font-weight: 800; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  nav a { color: var(--muted); text-decoration: none; font-size: .86rem; }
+  nav a:hover { color: white; }
+  .hero { padding: 62px 0 52px; border-bottom: 1px solid var(--line); }
+  .hero .wrap { display: grid; grid-template-columns: 1.6fr 1fr; gap: 40px; align-items: end; }
+  h1 { font-size: clamp(3rem, 7vw, 6.5rem); letter-spacing: -.055em; max-width: 11ch; }
+  .hero p { color: var(--muted); max-width: 37ch; padding-bottom: 4px; font-size: 1.08rem; }
+  section { padding-block: 48px; border-bottom: 1px solid var(--line); scroll-margin-top: 16px; }
+  .section-head { display: flex; gap: 18px 32px; flex-wrap: wrap; align-items: end; justify-content: space-between; margin-bottom: 22px; }
+  .section-head h2 { font-size: clamp(2rem, 4vw, 3.3rem); letter-spacing: -.035em; }
+  .section-head p { color: var(--muted); max-width: 49ch; }
+  .tag { font: 700 .74rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: .09em; }
+  .roster { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
+  .rivet { --accent: var(--amber); --x: 0%; --y: 0%; }
+  .switchback { --accent: var(--cyan); --x: 100%; --y: 0%; }
+  .breakwater { --accent: var(--mint); --x: 0%; --y: 100%; }
+  .longhaul { --accent: var(--purple); --x: 100%; --y: 100%; }
+  .concept { aspect-ratio: 1.5; background: #14161a var(--concept-image) var(--x) var(--y) / 200% 200% no-repeat; }
+  .top-card { border: 1px solid var(--line); border-top: 2px solid var(--accent); background: var(--panel); overflow: hidden; }
+  .top-detail { padding: 15px 15px 17px; }
+  .top-detail h3 { font-size: 1.55rem; margin: 3px 0 8px; }
+  .top-detail .tag { color: var(--accent); }
+  .top-detail p { color: var(--muted); font-size: .91rem; }
+  .top-detail .risk { display: block; margin-top: 7px; color: var(--text); }
+  .schematic { background: #111e2c; border: 1px solid #3d5a75; }
+  .schematic svg { display: block; width: 100%; height: auto; }
+  .schematic figcaption { padding: 11px 17px 13px; border-top: 1px solid #34516b; color: #b1c8df; font-size: .84rem; }
+  .tip-diagram { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .tip { padding: 15px; background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; gap: 15px; }
+  .tip svg { width: 50px; height: 58px; flex: 0 0 50px; color: var(--cyan); }
+  .tip h3 { margin-bottom: 4px; }
+  .tip p { color: var(--muted); font-size: .86rem; }
+  .garage { background: var(--panel); border: 1px solid var(--line); padding: 14px; }
+  .garage-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 4px 13px; }
+  .garage-head h3 { font-size: 1.4rem; }
+  .garage-head span { color: var(--muted); font-size: .82rem; }
+  .garage-grid { display: grid; grid-template-columns: 150px minmax(0, 1.5fr) minmax(215px, 1fr); gap: 12px; }
+  .top-picker { display: grid; align-content: start; gap: 7px; }
+  .top-picker button, .part-picker button, .secondary { border: 1px solid var(--line); color: var(--text); background: var(--raised); }
+  .top-picker button { min-height: 53px; text-align: left; padding: 7px 10px; border-left: 3px solid var(--accent); }
+  .top-picker button span { display: block; font-size: .72rem; color: var(--muted); }
+  button[aria-pressed="true"] { border-color: var(--accent, var(--amber)); background: #273247; }
+  .inspect { align-self: start; display: grid; background: #14161a; }
+  .inspect figcaption { color: var(--muted); padding: 9px 12px; font-size: .84rem; }
+  .measure { background: #151a22; padding: 15px; }
+  .measure h3 { font-size: 1.65rem; }
+  .measure p { font-size: .88rem; color: var(--muted); margin-top: 5px; }
+  .stats { display: grid; gap: 5px; margin-block: 14px; }
+  .stat { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; font-size: .79rem; }
+  meter { width: 100%; height: .85rem; accent-color: var(--accent); }
+  meter::-webkit-meter-bar { background: #303a4b; border: 0; height: 7px; }
+  meter::-webkit-meter-optimum-value { background: var(--accent); }
+  .part-picker { display: flex; flex-wrap: wrap; gap: 5px; }
+  .part-picker button { padding: 5px 8px; font-size: .78rem; }
+  .compare { min-height: 2.7em; }
+  .try-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .try-actions button { min-height: 37px; padding: 5px 13px; font-size: .85rem; }
+  .primary { border: 1px solid var(--amber); color: #19140e; background: var(--amber); font-weight: 700; }
+  .garage-status { min-height: 2.7em; }
+  .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; }
+  .flow-node { position: relative; min-height: 125px; padding: 16px; border: 1px solid var(--line); background: var(--panel); }
+  .flow-node:not(:last-child)::after { content: '→'; position: absolute; left: calc(100% + 4px); top: 42%; color: var(--cyan); }
+  .flow-node h3, .loop-card h3 { font-size: 1.25rem; }
+  .flow-node p, .loop-card p { color: var(--muted); margin-top: 8px; font-size: .88rem; }
+  .flow-node.ready { border-color: var(--amber); }
+  .flow-feedback { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .flow-feedback p { border-left: 2px solid var(--cyan); padding: 7px 12px; color: var(--muted); font-size: .88rem; }
+  .flow-feedback strong { display: block; color: var(--text); padding-bottom: 4px; }
+  .tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .track { padding: 17px; background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--accent); }
+  .track h3 { color: var(--accent); font-size: 1.35rem; }
+  .track-steps { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; color: var(--muted); font-size: .92rem; align-items: center; }
+  .track-steps b { color: var(--text); font-weight: 600; }
+  .track-steps span[aria-hidden] { color: var(--accent); }
+  .journey { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0; list-style: none; margin: 24px 0 0; gap: 0; }
+  .journey li { position: relative; padding: 18px 16px 8px 0; border-top: 2px solid var(--line); }
+  .journey li::before { position: absolute; content: ''; width: 10px; height: 10px; background: var(--amber); border-radius: 100%; top: -6px; left: 0; }
+  .journey time, .journey .when { color: var(--amber); font-size: .79rem; }
+  .journey h3 { font-size: 1.21rem; margin: 3px 0 6px; }
+  .journey p { color: var(--muted); font-size: .86rem; }
+  .production { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+  .loop-card { padding: 17px; border: 1px solid var(--line); background: var(--panel); }
+  footer { padding-block: 22px 42px; color: var(--muted); font-size: .83rem; }
+  @media (max-width: 900px) {
+    .roster { grid-template-columns: 1fr 1fr; }
+    .garage-grid { grid-template-columns: 120px 1fr; }
+    .measure { grid-column: 2; }
+    .flow { gap: 18px; }
+    .flow-node { padding: 10px; }
+    .flow-node:not(:last-child)::after { left: calc(100% + 1px); }
+  }
+  @media (max-width: 580px) {
+    .wrap { width: calc(100% - 28px); }
+    .mast .wrap { flex-direction: column; align-items: start; padding-block: 12px; }
+    nav { gap: 7px 14px; }
+    .hero { padding: 30px 0; }
+    .hero .wrap { grid-template-columns: 1fr; gap: 13px; }
+    section { padding-block: 31px; }
+    .top-detail { padding: 10px; }
+    .top-detail h3 { font-size: 1.35rem; }
+    .schematic { overflow-x: auto; }
+    .schematic svg { min-width: 700px; }
+    .tip-diagram, .flow-feedback, .tracks, .production { grid-template-columns: 1fr; }
+    .garage-grid { grid-template-columns: 1fr; }
+    .top-picker { grid-template-columns: 1fr 1fr; }
+    .measure { grid-column: auto; }
+    .flow { grid-template-columns: 1fr; }
+    .flow-node { min-height: 0; padding: 12px; }
+    .flow-node:not(:last-child)::after { content: '↓'; left: 12px; top: calc(100% - 3px); }
+    .journey { grid-template-columns: 1fr; margin-top: 21px; }
+    .journey li { padding: 0 0 16px 15px; border-top: 0; border-left: 2px solid var(--line); }
+    .journey li::before { top: 7px; left: -6px; }
+  }
+  @media print {
+    html { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .wrap { width: calc(100% - 34px); }
+    .mast, .try-actions { display: none; }
+    .hero { padding: 20px 0; }
+    h1 { font-size: 38px; }
+    section { padding-block: 20px; }
+    .schematic, .roster, .garage, .tip-diagram, .flow, .tracks, .journey, .production { break-inside: avoid; }
+  }
+</style>
+<style id="concept-art">:root { --concept-image: url("BattleHour Spinner Concepts.png"); }</style>
+</head>
+<body>
+<header class="mast" id="top">
+  <div class="wrap">
+    <a class="brand" href="#top">BATTLEHOUR</a>
+    <nav aria-label="Design board">
+      <a href="#roster">Roster</a><a href="#blueprint">Blueprint</a><a href="#garage">Garage</a>
+      <a href="#battle">Match flow</a><a href="#progression">Progression</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <h1>Spinner design &amp; progression</h1>
+      <p>Four starter tops. One interchangeable tip. A short path from the first battle to a loadout worth mastering.</p>
+    </div>
+  </div>
+  <section id="roster" class="wrap">
+    <header class="section-head"><h2>Four distinct silhouettes</h2><p>Use shape and movement to identify each top from the arena camera.</p></header>
+    <div class="roster">
+      <article class="top-card rivet">
+        <div class="concept" role="img" aria-label="Orange Rivet spinner with three broad contact lobes"></div>
+        <div class="top-detail"><span class="tag">Attacker</span><h3>Rivet</h3><p>Build speed outside, then cut in for one heavy hit.<span class="risk">Missed approaches cost spin.</span></p></div>
+      </article>
+      <article class="top-card switchback">
+        <div class="concept" role="img" aria-label="Ice-blue Switchback spinner with a compact faceted rim"></div>
+        <div class="top-detail"><span class="tag">Attacker</span><h3>Switchback</h3><p>Change direction quickly and string together light hits.<span class="risk">Less knockback per hit.</span></p></div>
+      </article>
+      <article class="top-card breakwater">
+        <div class="concept" role="img" aria-label="Sea-green Breakwater spinner with a broad low bumper ring"></div>
+        <div class="top-detail"><span class="tag">Defender</span><h3>Breakwater</h3><p>Hold center and absorb glancing hits.<span class="risk">Slow to chase on the outside.</span></p></div>
+      </article>
+      <article class="top-card longhaul">
+        <div class="concept" role="img" aria-label="Lilac Longhaul spinner with a smooth concentric flywheel rim"></div>
+        <div class="top-detail"><span class="tag">Defender</span><h3>Longhaul</h3><p>Preserve spin and outlast aggressive openings.<span class="risk">Direct hits can displace it.</span></p></div>
+      </article>
+    </div>
+  </section>
+  <section id="blueprint" class="wrap">
+    <header class="section-head"><h2>Spinner blueprint</h2><p>Rivet is the reference. Use one functional socket across every body.</p></header>
+    <figure class="schematic">
+      <svg id="spinner-blueprint" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 438" role="img" aria-labelledby="blue-title blue-desc">
+        <title id="blue-title">Rivet body, assembly stack, and tip interface</title>
+        <desc id="blue-desc">Front side and plan views label the axis, contact span, low ride height, face cap, collider body, replaceable tip, socket, and arena surface.</desc>
+        <defs>
+          <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M 22 0 H 0 V 22" fill="none" stroke="#20374c" stroke-width="1"/></pattern>
+          <marker id="dimension" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse"><path d="M6 3 0 0 0 6Z" fill="#92bedc"/></marker>
+        </defs>
+        <rect width="1050" height="438" fill="#111e2c"/>
+        <rect width="1050" height="438" fill="url(#grid)"/>
+        <g fill="none" stroke="#3b5a71"><path d="M368 24v386M753 24v386"/></g>
+        <g font-family="Consolas, monospace" font-size="13" font-weight="700" letter-spacing="1.2" fill="#a7d9f7">
+          <text x="24" y="37">PLAN VIEW</text><text x="393" y="37">EXPLODED SIDE VIEW</text><text x="777" y="37">ASSEMBLED SIDE VIEW</text>
+        </g>
+        <g fill="none" stroke="#527898" stroke-dasharray="6 5"><path d="M169 65v280M30 211h281M518 70v321M891 110v258"/></g>
+        <g stroke="#a1dcfc" stroke-width="1.6">
+          <path fill="#1d3953" d="M169 103 C194 103 219 121 216 142 C214 153 229 173 243 177 C276 184 286 210 278 238 C270 268 243 280 219 265 C207 257 189 263 178 281 C158 310 134 311 110 296 C84 280 82 252 106 231 C116 222 113 197 100 182 C81 158 87 131 113 116 C133 104 153 108 163 120 C169 129 176 124 177 115 Z"/>
+          <circle cx="169" cy="211" r="63" fill="#16314b"/><circle cx="169" cy="211" r="36" fill="#1c3f59"/>
+          <circle cx="169" cy="211" r="17" fill="#112639"/>
+          <circle cx="169" cy="211" r="109" fill="none" stroke="#537b96" stroke-dasharray="4 6"/>
+        </g>
+        <g stroke="#ffd087" stroke-width="2" fill="none">
+          <path d="M102 125Q120 109 148 112M278 221Q276 249 254 265M109 294Q88 280 90 255"/>
+          <path d="M90 274 56 324 26 324"/>
+        </g>
+        <g fill="#cee6f7" font-family="Segoe UI, sans-serif" font-size="14">
+          <text x="26" y="343">Three contact lobes</text>
+          <text x="170" y="393" text-anchor="middle">Contact span</text>
+        </g>
+        <g fill="none" stroke="#92bedc"><path d="M62 322v49M277 285v86"/><path d="M62 367h215" marker-start="url(#dimension)" marker-end="url(#dimension)"/></g>
+        <g stroke="#a1dcfc" stroke-width="1.6">
+          <path fill="#1c3f59" d="M457 111 473 92h90l16 19v13H457Z"/>
+          <path fill="#254765" d="M434 177 453 156h130l19 21v27l-27 13H461l-27-13Z"/>
+          <path d="M434 184h168M500 218v17h36v-17" fill="none"/>
+          <path fill="#1b4562" d="M505 273h26v13l16 18v20l-16 14-7 25h-12l-7-25-16-14v-20l16-18Z"/>
+        </g>
+        <path d="M518 261v-20" stroke="#92bedc" stroke-width="1.5" marker-end="url(#dimension)"/>
+        <g stroke="#79b4d7" fill="none"><path d="M576 105h33M601 186h14M536 234h78M548 311h67"/></g>
+        <g fill="#e0f0fc" font-family="Segoe UI, sans-serif" font-size="14">
+          <text x="616" y="106">Face cap</text><text x="616" y="124" fill="#adc4d9">Cosmetic surface</text>
+          <text x="620" y="187">Fixed body</text><text x="620" y="205" fill="#adc4d9">Contact geometry</text>
+          <text x="620" y="236">Shared socket</text>
+          <text x="620" y="311">Swappable tip</text><text x="620" y="329" fill="#adc4d9">Movement tradeoff</text>
+        </g>
+        <g stroke="#a1dcfc" stroke-width="1.6">
+          <path fill="#254765" d="M794 222 813 204h156l19 18v25l-26 11H820l-26-11Z"/>
+          <path fill="#1c3f59" d="M828 203 847 183h88l19 20Z"/>
+          <path d="M795 231h192" fill="none"/>
+          <path fill="#1b4562" d="M879 258h24v14l16 15v13l-16 12-8 24h-8l-8-24-16-12v-13l16-15Z"/>
+        </g>
+        <g fill="none" stroke="#92bedc">
+          <path d="M771 337h250"/>
+          <path d="M989 221h24M1009 223v112" marker-start="url(#dimension)" marker-end="url(#dimension)"/>
+          <path d="M891 147h57M952 237l31 32h30"/>
+        </g>
+        <circle cx="891" cy="337" r="4" fill="#ffd087"/>
+        <g fill="#cee6f7" font-family="Segoe UI, sans-serif" font-size="14">
+          <text x="951" y="151">Spin axis</text>
+          <text x="924" y="286">Ride height</text>
+          <text x="778" y="358">Arena surface</text>
+          <text x="891" y="390" text-anchor="middle">Tip contact point</text>
+        </g>
+      </svg>
+      <figcaption>Concept schematic. Set dimensions, collider profiles, and center of mass after Unity playtests. Cosmetic caps use the same gameplay geometry.</figcaption>
+    </figure>
+    <div class="tip-diagram" aria-label="Tip shape and tradeoff comparison">
+      <article class="tip"><svg viewBox="0 0 56 68" aria-hidden="true"><path d="M20 9h16v15l9 10v9L32 56l-2 7h-4l-2-7-13-13v-9l9-10Z" fill="#294056" stroke="currentColor" stroke-width="2"/><path d="M5 64h46" stroke="currentColor"/></svg><div><h3>Standard</h3><p>Predictable steering and spin loss. Equipped by default.</p></div></article>
+      <article class="tip"><svg viewBox="0 0 56 68" aria-hidden="true"><path d="M20 9h16v15l9 10v13L37 61H19l-8-14V34l9-10Z" fill="#294056" stroke="currentColor" stroke-width="2"/><path d="M5 62h46" stroke="currentColor"/></svg><div><h3>Grip</h3><p>Tighter turns. Hard steering consumes more spin.</p></div></article>
+      <article class="tip"><svg viewBox="0 0 56 68" aria-hidden="true"><path d="M20 9h16v15l9 10v10L31 60Q28 66 25 60L11 44V34l9-10Z" fill="#294056" stroke="currentColor" stroke-width="2"/><path d="M5 64h46" stroke="currentColor"/></svg><div><h3>Glide</h3><p>Better spin efficiency. Wider turns.</p></div></article>
+    </div>
+  </section>
+  <section id="garage" class="wrap">
+    <header class="section-head"><h2>Garage wireframe</h2><p>Select a top or tip to compare its tradeoffs. Trial parts are available in Practice.</p></header>
+    <div class="garage">
+      <header class="garage-head"><h3>Garage</h3><span>Interactive layout preview</span></header>
+      <div class="garage-grid">
+        <div class="top-picker" aria-label="Select a spinner">
+          <button type="button" class="rivet" data-top="rivet" aria-pressed="true">Rivet<span>Attacker</span></button>
+          <button type="button" class="switchback" data-top="switchback" aria-pressed="false">Switchback<span>Attacker</span></button>
+          <button type="button" class="breakwater" data-top="breakwater" aria-pressed="false">Breakwater<span>Defender</span></button>
+          <button type="button" class="longhaul" data-top="longhaul" aria-pressed="false">Longhaul<span>Defender</span></button>
+        </div>
+        <figure class="inspect">
+          <div class="concept rivet" id="garage-art" role="img" aria-label="Rivet spinner concept render"></div>
+          <figcaption>Concept render for the rotating model preview</figcaption>
+        </figure>
+        <aside class="measure rivet" id="measure" aria-label="Selected spinner details">
+          <h3 id="top-name">Rivet</h3>
+          <p id="top-goal">Build speed outside, then cut in.</p>
+          <div class="stats">
+            <label class="stat">Impact <meter min="0" max="5" value="5"></meter></label>
+            <label class="stat">Steering <meter min="0" max="5" value="3"></meter></label>
+            <label class="stat">Stability <meter min="0" max="5" value="2"></meter></label>
+            <label class="stat">Spin efficiency <meter min="0" max="5" value="2.5"></meter></label>
+          </div>
+          <div class="part-picker" aria-label="Compare tip">
+            <button type="button" data-tip="standard" aria-pressed="true">Standard</button>
+            <button type="button" data-tip="grip" aria-pressed="false">Grip</button>
+            <button type="button" data-tip="glide" aria-pressed="false">Glide</button>
+          </div>
+          <p class="compare" id="tip-compare" aria-live="polite">Default tip. Predictable steering and spin loss.</p>
+          <div class="try-actions"><button type="button" class="primary" id="equip">Equip</button><button type="button" class="secondary" id="test-drive">Test Drive</button></div>
+          <p class="garage-status" id="garage-status" aria-live="polite">Equip saves your match loadout.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+  <section id="battle" class="wrap">
+    <header class="section-head"><h2>The match loop</h2><p>Get into a battle quickly. Give players a reason to rematch or change one thing about their build.</p></header>
+    <div class="flow" aria-label="Match sequence">
+      <article class="flow-node"><h3>Enter lobby</h3><p>Guest or account. See your equipped top.</p></article>
+      <article class="flow-node"><h3>Find opponent</h3><p>Quick Match or a private room with an invite code.</p></article>
+      <article class="flow-node ready"><h3>Both players ready</h3><p>Lock both loadouts. Tops wait off the arena and keep full spin.</p></article>
+      <article class="flow-node"><h3>Launch &amp; battle</h3><p>Shared countdown, simultaneous launch, then live steering and collisions.</p></article>
+      <article class="flow-node"><h3>See results</h3><p>Show the outcome, one useful match stat, and mastery earned.</p></article>
+    </div>
+    <div class="flow-feedback">
+      <p><strong>During the wait</strong> Keep waiting, practice until a match is found, or go back.</p>
+      <p><strong>Rematch → Ready</strong> Both players accept before another countdown.</p>
+      <p><strong>Change top → Garage</strong> Learn from the last bout, change one part, and queue again.</p>
+    </div>
+  </section>
+  <section id="progression" class="wrap">
+    <header class="section-head"><h2>Progression &amp; retention</h2><p>Top mastery rewards familiarity. Parts give players new choices for their next fight.</p></header>
+    <div class="tracks">
+      <article class="track rivet"><h3>Part unlocks</h3><div class="track-steps"><b>Complete a milestone</b><span aria-hidden="true">→</span><b>Choose Grip or Glide</b><span aria-hidden="true">→</span><b>Test the tradeoff</b></div></article>
+      <article class="track longhaul"><h3>Top mastery</h3><div class="track-steps"><b>Play eligible bouts</b><span aria-hidden="true">→</span><b>Earn XP and feats</b><span aria-hidden="true">→</span><b>Unlock a finish, trail, or title</b></div></article>
+    </div>
+    <ol class="journey" aria-label="Player lifecycle">
+      <li><span class="when">First 3 minutes</span><h3>Learn a top</h3><p>Pick one of four starter bodies. Practice steering, hit timing, and spin loss.</p></li>
+      <li><span class="when">First session</span><h3>Play and earn</h3><p>Try Quick Match or invite a friend. Rematch and earn a first part choice.</p></li>
+      <li><span class="when">First week</span><h3>Find your build</h3><p>Try a second top and weekly challenges. Offer sign-in to save earned progress.</p></li>
+      <li><span class="when">First month</span><h3>Build mastery</h3><p>Complete top-specific feats and revisit familiar matchups under rotating rules.</p></li>
+      <li><span class="when">Ongoing</span><h3>Return with friends</h3><p>Seasons add cosmetics, occasional arenas, and new playstyles. Earned parts and mastery carry forward.</p></li>
+    </ol>
+  </section>
+  <section class="wrap" id="first-build">
+    <header class="section-head"><h2>First playable milestone</h2><p>Pick a top, feel its tradeoff, rematch a friend, and earn a tip you want to test.</p></header>
+    <div class="production">
+      <article class="loop-card"><h3>Build order</h3><p>Four tuned bodies → practice, ready gate, results and rematch → Garage, two optional tips and one mastery reward per top → account progression.</p></article>
+      <article class="loop-card"><h3>What to measure</h3><p>Time to first battle, queue abandonment, rematch rate, second-top trial rate, and day-one and day-seven return.</p></article>
+      <article class="loop-card"><h3>One public queue</h3><p>Use private rooms for friend play. Add ranked when the player pool and match verification can support it.</p></article>
+      <article class="loop-card"><h3>Save with stable IDs</h3><p>Extend the Firebase profile beyond the current spinner index. Track equipped parts, unlocks, and mastery. Award valuable match rewards through trusted verification.</p></article>
+    </div>
+  </section>
+</main>
+<footer class="wrap">BattleHour concept art, provisional stat comparisons, and implementation schematics.</footer>
+<script>
+  const models = {
+    rivet: { name: 'Rivet', goal: 'Build speed outside, then cut in.', stats: [5, 3, 2, 2.5] },
+    switchback: { name: 'Switchback', goal: 'Change direction and chain lighter hits.', stats: [3, 4.5, 2.5, 3] },
+    breakwater: { name: 'Breakwater', goal: 'Hold center and absorb glancing hits.', stats: [3, 2, 5, 3.5] },
+    longhaul: { name: 'Longhaul', goal: 'Preserve spin and outlast pressure.', stats: [2, 3, 3, 4.5] }
+  };
+  const tips = {
+    standard: { name: 'Standard', change: 0, summary: 'Default tip. Predictable steering and spin loss.' },
+    grip: { name: 'Grip', change: 0.5, summary: 'Tighter turns. Hard steering consumes more spin.' },
+    glide: { name: 'Glide', change: -0.5, summary: 'Wider turns. Preserves more spin.' }
+  };
+  const topButtons = document.querySelectorAll('[data-top]');
+  const tipButtons = document.querySelectorAll('[data-tip]');
+  const meters = document.querySelectorAll('.stats meter');
+  const art = document.querySelector('#garage-art');
+  const details = document.querySelector('#measure');
+  const status = document.querySelector('#garage-status');
+  let currentTop = 'rivet';
+  let currentTip = 'standard';
+
+  function updateGarage() {
+    const top = models[currentTop];
+    const tip = tips[currentTip];
+    art.className = 'concept ' + currentTop;
+    art.setAttribute('aria-label', top.name + ' spinner concept render');
+    details.className = 'measure ' + currentTop;
+    document.querySelector('#top-name').textContent = top.name;
+    document.querySelector('#top-goal').textContent = top.goal;
+    document.querySelector('#tip-compare').textContent = tip.summary;
+    const [impact, steering, stability, efficiency] = top.stats;
+    [impact, steering + tip.change, stability, efficiency - tip.change].forEach((value, index) => {
+      meters[index].value = value;
+    });
+    topButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.top === currentTop));
+    tipButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.tip === currentTip));
+  }
+
+  topButtons.forEach(button => button.addEventListener('click', () => {
+    currentTop = button.dataset.top;
+    updateGarage();
+    status.textContent = '';
+  }));
+  tipButtons.forEach(button => button.addEventListener('click', () => {
+    currentTip = button.dataset.tip;
+    updateGarage();
+    status.textContent = '';
+  }));
+  document.querySelector('#equip').addEventListener('click', () => {
+    status.textContent = 'Preview equipped: ' + models[currentTop].name + ' · ' + tips[currentTip].name + ' tip.';
+  });
+  document.querySelector('#test-drive').addEventListener('click', () => {
+    status.textContent = 'In BattleHour, this opens Practice with ' + models[currentTop].name + ' and the ' + tips[currentTip].name + ' tip.';
+  });
+</script>
+</body>
+</html>

@@ -1,248 +1,161 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using Fusion;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using Photon.Pun;
-using TMPro;
 
-public class BattleScript : MonoBehaviourPun
+public class BattleScript : NetworkBehaviour
 {
-    public Spinner spinnerScript;
+    [SerializeField] private Spinner spinnerScript;
+    [SerializeField] private GameObject uI_3D_Gameobject;
+    [SerializeField] private GameObject deathPanelUIPrefab;
+    [SerializeField] private Image spinSpeedBar_Image;
+    [SerializeField] private TextMeshProUGUI spinSpeedRatio_Text;
 
-    public GameObject uI_3D_Gameobject;
-    public GameObject deathPanelUIPrefab;
-    private GameObject deathPanelUIGameobject;
-
-
-    private Rigidbody rb;
-
-    private float startSpinSpeed;
-    private float currentSpinSpeed;
-    public Image spinSpeedBar_Image;
-    public TextMeshProUGUI spinSpeedRatio_Text;
-
-
-    public float common_Damage_Coefficient = 0.04f;
-
-    public bool isAttacker;
-    public bool isDefender;
-    private bool isDead = false;
-
+    [SerializeField] private float common_Damage_Coefficient = 0.04f;
+    [SerializeField] private bool isDefender;
 
     [Header("Player Type Damage Coefficients")]
-    public float doDamage_Coefficient_Attacker = 10f; //do more damage than defender- ADVANTAGE
-    public float getDamaged_Coefficient_Attacker = 1.2f;// gets more damage - DISADVANTAGE
+    [SerializeField] private float doDamage_Coefficient_Attacker = 10f;
+    [SerializeField] private float getDamaged_Coefficient_Attacker = 1.2f;
+    [SerializeField] private float doDamage_Coefficient_Defender = 0.75f;
+    [SerializeField] private float getDamaged_Coefficient_Defender = 0.2f;
 
-    public float doDamage_Coefficient_Defender = 0.75f; //do less damage- DISADVANTAGE
-    public float getDamaged_Coefficient_Defender = 0.2f; //gets less damage - ADVANTAGE
+    [Networked] public float SpinSpeed { get; private set; }
+    [Networked] public float TravelSpeed { get; private set; }
+    [Networked] private TickTimer RespawnTimer { get; set; }
 
+    private Rigidbody body;
+    private RigidbodyConstraints liveConstraints;
+    private MovementController movement;
+    private PlayerSetup playerSetup;
+    private float initialSpinSpeed;
+    private float displayedSpinSpeed = -1f;
+    private GameObject deathPanel;
+    private Text respawnTimeText;
 
     private void Awake()
     {
-        startSpinSpeed = spinnerScript.spinSpeed;
-        currentSpinSpeed = spinnerScript.spinSpeed;
-
-        spinSpeedBar_Image.fillAmount = currentSpinSpeed / startSpinSpeed;
-
+        body = GetComponent<Rigidbody>();
+        liveConstraints = body.constraints;
+        movement = GetComponent<MovementController>();
+        playerSetup = GetComponent<PlayerSetup>();
+        initialSpinSpeed = isDefender ? 4400f : spinnerScript.spinSpeed;
     }
 
-    private void CheckPlayerType()
+    public override void Spawned()
     {
-        if (gameObject.name.Contains("Attacker"))
+        if (Object.HasStateAuthority)
         {
-            isAttacker = true;
-            isDefender = false;
+            SpinSpeed = initialSpinSpeed;
+        }
 
+        Render();
+    }
 
-        }else if (gameObject.name.Contains("Defender"))
+    public override void FixedUpdateNetwork()
+    {
+        if (!Object.HasStateAuthority || !playerSetup.HasLaunched)
         {
-            isDefender = true;
-            isAttacker = false;
+            return;
+        }
 
-            spinnerScript.spinSpeed = 4400;
-
-            startSpinSpeed = spinnerScript.spinSpeed;
-            currentSpinSpeed = spinnerScript.spinSpeed;
-
-            spinSpeedRatio_Text.text = currentSpinSpeed + "/" + startSpinSpeed;
-
+        TravelSpeed = body.linearVelocity.magnitude;
+        if (RespawnTimer.Expired(Runner))
+        {
+            RespawnTimer = TickTimer.None;
+            SpinSpeed = initialSpinSpeed;
+            body.constraints = liveConstraints;
+            body.rotation = Quaternion.identity;
+            movement.enabled = true;
         }
     }
-
-
 
     private void OnCollisionEnter(Collision collision)
     {
-
-        if (collision.gameObject.CompareTag("Player"))
+        if (!Object || !Object.IsValid || !Object.HasStateAuthority || !playerSetup.HasLaunched || SpinSpeed <= 0f ||
+            collision.rigidbody == null || !collision.rigidbody.TryGetComponent(out BattleScript opponent) ||
+            !opponent.Object || !opponent.Object.IsValid || !opponent.playerSetup.HasLaunched || opponent.SpinSpeed <= 0f ||
+            opponent.TravelSpeed <= body.linearVelocity.magnitude)
         {
+            return;
+        }
 
-            //Comparing the speeds of the SPinnerTops
-            float mySpeed = gameObject.GetComponent<Rigidbody>().linearVelocity.magnitude;
-            float otherPlayerSpeed = collision.collider.gameObject.GetComponent<Rigidbody>().linearVelocity.magnitude;
+        float attack = opponent.isDefender ? opponent.doDamage_Coefficient_Defender : opponent.doDamage_Coefficient_Attacker;
+        float defense = isDefender ? getDamaged_Coefficient_Defender : getDamaged_Coefficient_Attacker;
+        float damage = opponent.TravelSpeed * 3600f * opponent.common_Damage_Coefficient * attack * defense;
+        if (!isDefender && damage > 1000f)
+        {
+            damage = 400f;
+        }
 
-            Debug.Log("My speed: "+ mySpeed+ " -----Other player speed: "+ otherPlayerSpeed);
-
-            if (mySpeed>otherPlayerSpeed)
-            {
-                Debug.Log(" You DAMAGE the other player.");
-                float default_Damage_Amount = gameObject.GetComponent<Rigidbody>().linearVelocity.magnitude * 3600f * common_Damage_Coefficient;
-
-                if (isAttacker)
-                {
-                    default_Damage_Amount *= doDamage_Coefficient_Attacker;
-
-                }
-                else if (isDefender)
-                {
-                    default_Damage_Amount *= doDamage_Coefficient_Defender;
-                }
-
-                if (collision.collider.gameObject.GetComponent<PhotonView>().IsMine)
-                {          
-                    //Apply Damage to the slower player.
-                    collision.collider.gameObject.GetComponent<PhotonView>().RPC("DoDamage", RpcTarget.AllBuffered, default_Damage_Amount);
-                }
-            }         
+        SpinSpeed -= damage;
+        if (SpinSpeed < 100f)
+        {
+            SpinSpeed = 0f;
+            TravelSpeed = 0f;
+            RespawnTimer = TickTimer.CreateFromSeconds(Runner, 8f);
+            movement.enabled = false;
+            body.constraints = RigidbodyConstraints.None;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
         }
     }
 
-
-    [PunRPC]
-    public void DoDamage(float _damageAmount)
+    public override void Render()
     {
-        if (!isDead)
+        bool isAlive = SpinSpeed > 0f;
+        if (displayedSpinSpeed != SpinSpeed)
         {
-            if (isAttacker)
+            displayedSpinSpeed = SpinSpeed;
+            spinnerScript.spinSpeed = SpinSpeed;
+            spinSpeedBar_Image.fillAmount = SpinSpeed / initialSpinSpeed;
+            spinSpeedRatio_Text.text = $"{SpinSpeed:F0}/{initialSpinSpeed:F0}";
+            uI_3D_Gameobject.SetActive(isAlive);
+        }
+
+        if (Object.HasStateAuthority)
+        {
+            RenderRespawnPanel(isAlive);
+        }
+    }
+
+    private void RenderRespawnPanel(bool isAlive)
+    {
+        if (isAlive)
+        {
+            if (deathPanel && deathPanel.activeSelf)
             {
-                _damageAmount *= getDamaged_Coefficient_Attacker;
-
-                if (_damageAmount > 1000)
-                {
-                    _damageAmount = 400f;
-                }
-
+                deathPanel.SetActive(false);
             }
-            else if (isDefender)
+
+            return;
+        }
+
+        if (!deathPanel)
+        {
+            GameObject canvas = GameObject.Find("Canvas");
+            if (!canvas)
             {
-
-                _damageAmount *= getDamaged_Coefficient_Defender;
+                return;
             }
-            spinnerScript.spinSpeed -= _damageAmount;
-            currentSpinSpeed = spinnerScript.spinSpeed;
 
-            spinSpeedBar_Image.fillAmount = currentSpinSpeed / startSpinSpeed;
-            spinSpeedRatio_Text.text = currentSpinSpeed.ToString("F0") + "/" + startSpinSpeed;
-
-            if (currentSpinSpeed < 100)
-            {
-                //Die
-                Die();
-            }
+            deathPanel = Instantiate(deathPanelUIPrefab, canvas.transform);
+            respawnTimeText = deathPanel.transform.Find("RespawnTimeText").GetComponent<Text>();
         }
 
-    }
-
-    void Die()
-    {
-
-        isDead = true;
-
-        GetComponent<MovementController>().enabled = false;
-        rb.freezeRotation = false;
-        rb.linearVelocity = Vector3.zero;
-        rb.angularVelocity = Vector3.zero;
-
-        spinnerScript.spinSpeed = 0f;
-
-        uI_3D_Gameobject.SetActive(false);
-
-
-        if (photonView.IsMine)
+        if (!deathPanel.activeSelf)
         {
-            //countdown for respawn
-            StartCoroutine(ReSpawn());
+            deathPanel.SetActive(true);
         }
 
-
+        respawnTimeText.text = (RespawnTimer.RemainingTime(Runner) ?? 0f).ToString("0.00");
     }
 
-    IEnumerator ReSpawn()
+    private void OnDestroy()
     {
-        GameObject canvasGameobject = GameObject.Find("Canvas");
-        if (deathPanelUIGameobject==null)
+        if (deathPanel)
         {
-            deathPanelUIGameobject = Instantiate(deathPanelUIPrefab, canvasGameobject.transform);
-
+            Destroy(deathPanel);
         }
-        else
-        {
-            deathPanelUIGameobject.SetActive(true);
-        }
-
-        Text respawnTimeText = deathPanelUIGameobject.transform.Find("RespawnTimeText").GetComponent<Text>();
-
-        float respawnTime = 8.0f;
-
-        respawnTimeText.text = respawnTime.ToString(".00");
-
-        while (respawnTime > 0.0f)
-        {
-            yield return new WaitForSeconds(1.0f);
-            respawnTime -= 1.0f;
-            respawnTimeText.text = respawnTime.ToString(".00");
-
-            GetComponent<MovementController>().enabled = false;
-
-        }
-
-        deathPanelUIGameobject.SetActive(false);
-
-        GetComponent<MovementController>().enabled = true;
-
-        photonView.RPC("ReBorn",RpcTarget.AllBuffered);
-
-
-    }
-
-    [PunRPC]
-    public void ReBorn()
-    {
-        spinnerScript.spinSpeed = startSpinSpeed;
-        currentSpinSpeed = spinnerScript.spinSpeed;
-
-
-        spinSpeedBar_Image.fillAmount = currentSpinSpeed / startSpinSpeed;
-        spinSpeedRatio_Text.text = currentSpinSpeed + "/" + startSpinSpeed;
-
-        rb.freezeRotation = true;
-        transform.rotation = Quaternion.Euler(Vector3.zero);
-
-        uI_3D_Gameobject.SetActive(true);
-
-        isDead = false;
-    }
-
-
- 
-
-
-
-
-
-
-    // Start is called before the first frame update
-    void Start()
-    {
-        CheckPlayerType();
-
-        rb = GetComponent<Rigidbody>();
-
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        
     }
 }

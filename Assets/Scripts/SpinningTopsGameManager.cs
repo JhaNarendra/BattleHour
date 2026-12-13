@@ -1,138 +1,361 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using Photon.Pun;
-using Photon.Realtime;
+﻿using System;
+using System.Threading;
+using System.Threading.Tasks;
+using BattleHour;
+using Fusion;
 using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
 
-public class SpinningTopsGameManager :MonoBehaviourPunCallbacks
+public class SpinningTopsGameManager : MonoBehaviour
 {
+    private const int MaxPlayers = 2;
+    private const int SearchTimeoutSeconds = 20;
+    private const float LaunchCountdownSeconds = 2f;
+    private const string WaitingForOpponent = "Room ready. Waiting for another player...";
+    private const string PrivateLobby = "BattleHour-Friends";
 
     [Header("UI")]
     public GameObject uI_InformPanelGameobject;
     public TextMeshProUGUI uI_InformText;
     public GameObject searchForGamesButtonGameobject;
+    [SerializeField] private SpawnManager spawnManager;
 
+    private NetworkRunner runner;
+    private FriendMatch match;
+    private string activeInvite;
+    private Button friendAction;
+    private Text friendActionLabel;
+    private CancellationTokenSource searchCancellation;
+    private PlayerRef opponent;
+    private PlayerSetup localSpinner;
+    private bool quitting;
+    private int displayedCountdown;
 
-    // Start is called before the first frame update
-    void Start()
+    private void Start()
     {
-        uI_InformPanelGameobject.SetActive(true);
-        uI_InformText.text = "Search For Games to BATTLE!";
-
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
-
-    #region UI Callback Methods
-    public void JoinRandomRoom()
-    {
-        uI_InformText.text = "Searching for available rooms...";
-
-        PhotonNetwork.JoinRandomRoom();
-
-        searchForGamesButtonGameobject.SetActive(false);
-
-
-    }
-
-
-    public void OnQuitMatchButtonClicked()
-    {
-
-        if (PhotonNetwork.InRoom)
+        match = MultiplayerARSpinnerTopGame.Match;
+        if (match.Kind == MatchKind.Quick)
         {
-            PhotonNetwork.LeaveRoom();
-
+            ShowStatus("Search For Games to BATTLE!", true);
+            return;
         }
-        else
-        {
-            SceneLoader.Instance.LoadScene("Scene_Lobby");
-        }
-        
 
-
+        RectTransform reference = (RectTransform)searchForGamesButtonGameobject.transform;
+        friendAction = BattleHourUi.Action(reference.parent, "Copy invite code", true, OnFriendActionClicked, out friendActionLabel);
+        RectTransform target = (RectTransform)friendAction.transform;
+        target.anchorMin = reference.anchorMin;
+        target.anchorMax = reference.anchorMax;
+        target.pivot = reference.pivot;
+        target.anchoredPosition = reference.anchoredPosition;
+        target.sizeDelta = reference.sizeDelta;
+        JoinRandomRoom();
     }
-    #endregion
 
-
-    #region PHOTON Callback Methods
-    public override void OnJoinRandomFailed(short returnCode, string message)
+    public async void JoinRandomRoom()
     {
-      
-        Debug.Log(message);
+        if (quitting || runner || searchCancellation != null)
+        {
+            return;
+        }
+
+        bool isPrivate = match.Kind != MatchKind.Quick;
+        bool joiningFriend = match.Kind == MatchKind.JoinPrivate;
+        string roomCode = joiningFriend ? match.Code : isPrivate ? FriendMatch.GenerateRoomCode() : null;
+        ShowStatus(joiningFriend ? "Joining your friend..." : isPrivate ? "Opening a private room..." : "Searching for a battle...", false);
+        NetworkRunner attempt = new GameObject("BattleHour Fusion Runner").AddComponent<NetworkRunner>();
+        runner = attempt;
+        NetworkEvents events = attempt.gameObject.AddComponent<NetworkEvents>();
+        events.OnShutdown = new NetworkEvents.ShutdownEvent();
+        events.OnShutdown.AddListener(OnRunnerShutdown);
+        attempt.AddCallbacks(events);
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(SearchTimeoutSeconds));
+        searchCancellation = cancellation;
+        string failure = null;
+
+        try
+        {
+            try
+            {
+                StartGameResult result = await attempt.StartGame(new StartGameArgs
+                {
+                    GameMode = GameMode.Shared,
+                    PlayerCount = MaxPlayers,
+                    CustomLobbyName = isPrivate ? PrivateLobby : "BattleHour",
+                    SessionName = isPrivate ? $"friend-{roomCode}" : null,
+                    IsVisible = !isPrivate,
+                    EnableClientSessionCreation = !joiningFriend,
+                    CustomPhotonAppSettings = joiningFriend ? RegionalSettings.ForInvite(match.Region) : null,
+                    SceneManager = attempt.gameObject.AddComponent<NetworkSceneManagerDefault>(),
+                    StartGameCancellationToken = cancellation.Token
+                });
+
+                if (this && !quitting && result.Ok && !cancellation.IsCancellationRequested)
+                {
+                    if (isPrivate)
+                    {
+                        activeInvite = FriendMatch.FormatInvite(attempt.SessionInfo.Region, roomCode);
+                    }
+                    ShowWaitingForOpponent();
+                    return;
+                }
+
+                Debug.LogWarning($"BattleHour Fusion matchmaking ended: {result.ShutdownReason}. {result.ErrorMessage}", this);
+                if (joiningFriend)
+                {
+                    failure = result.ShutdownReason switch
+                    {
+                        ShutdownReason.GameNotFound => "Room not found. Ask your friend for a current code.",
+                        ShutdownReason.GameClosed => "That private room is closed.",
+                        ShutdownReason.GameIsFull => "That private room is already full.",
+                        ShutdownReason.InvalidRegion => "That invite has an invalid or unavailable region.",
+                        _ => null
+                    };
+                }
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error, this);
+            }
+
+            await StopRunner(attempt);
+            if (!this)
+            {
+                return;
+            }
+
+            ClearSession();
+            if (quitting)
+            {
+                ReturnToLobby();
+            }
+            else
+            {
+                ShowStatus(cancellation.IsCancellationRequested
+                    ? "Matchmaking timed out. Try again."
+                    : failure ?? "Couldn't start a battle. Try again.", true);
+            }
+        }
+        finally
+        {
+            searchCancellation = null;
+        }
+    }
+
+    public async void OnQuitMatchButtonClicked()
+    {
+        if (quitting)
+        {
+            return;
+        }
+
+        quitting = true;
+        ShowStatus("Leaving match...", false);
+        if (searchCancellation != null)
+        {
+            searchCancellation.Cancel();
+            return;
+        }
+
+        await StopRunner(runner);
+        if (this)
+        {
+            ReturnToLobby();
+        }
+    }
+
+    private void Update()
+    {
+        if (!quitting && searchCancellation == null && runner && runner.IsRunning)
+        {
+            try
+            {
+                UpdateBattle();
+            }
+            catch (Exception error)
+            {
+                RecoverFromBattleSetupFailure(error);
+            }
+        }
+    }
+
+    private void UpdateBattle()
+    {
+        if (!runner.LocalPlayer.IsRealPlayer)
+        {
+            return;
+        }
+
+        PlayerRef currentOpponent = PlayerRef.None;
+        foreach (PlayerRef player in runner.ActivePlayers)
+        {
+            if (player != runner.LocalPlayer)
+            {
+                currentOpponent = player;
+                break;
+            }
+        }
+
+        if (opponent != currentOpponent)
+        {
+            if (localSpinner && localSpinner.Object.IsValid)
+            {
+                runner.Despawn(localSpinner.Object);
+            }
+
+            localSpinner = null;
+            displayedCountdown = 0;
+            opponent = currentOpponent;
+            if (opponent.IsRealPlayer)
+            {
+                ShowStatus("Opponent found. Preparing battle...", false);
+            }
+            else
+            {
+                ShowWaitingForOpponent();
+            }
+        }
+
+        if (!opponent.IsRealPlayer)
+        {
+            return;
+        }
+
+        bool schedulesLaunch = runner.LocalPlayer.PlayerId < opponent.PlayerId;
+        if (!localSpinner)
+        {
+            localSpinner = spawnManager.SpawnLocalSpinner(runner, schedulesLaunch ? 0 : 1);
+        }
+
+        if (localSpinner.HasLaunched || !runner.TryGetPlayerObject(opponent, out NetworkObject opponentObject) ||
+            !opponentObject || !opponentObject.IsValid)
+        {
+            return;
+        }
+
+        PlayerSetup opponentSpinner = opponentObject.GetComponent<PlayerSetup>();
+        localSpinner.ReadyForLaunch = true;
+
+        // The lower player ID publishes one launch tick after both peers have seen both spinners.
+        if (schedulesLaunch && opponentSpinner.ReadyForLaunch && !localSpinner.LaunchTimer.IsRunning)
+        {
+            localSpinner.LaunchTimer = TickTimer.CreateFromSeconds(runner, LaunchCountdownSeconds);
+        }
+
+        TickTimer launchTimer = schedulesLaunch ? localSpinner.LaunchTimer : opponentSpinner.LaunchTimer;
+        if (launchTimer.Expired(runner))
+        {
+            localSpinner.Launch();
+            opponentSpinner.Launch();
+            uI_InformPanelGameobject.SetActive(false);
+            return;
+        }
+
+        if (launchTimer.RemainingTime(runner) is float timeLeft)
+        {
+            int seconds = Mathf.CeilToInt(timeLeft);
+            if (seconds != displayedCountdown)
+            {
+                displayedCountdown = seconds;
+                uI_InformText.text = $"Battle starts in {seconds}...";
+            }
+        }
+    }
+
+    private async void RecoverFromBattleSetupFailure(Exception error)
+    {
+        Debug.LogException(error, this);
+        NetworkRunner failedRunner = runner;
+        ClearSession();
+        await StopRunner(failedRunner);
+        if (this && !quitting)
+        {
+            ShowStatus("Couldn't prepare the battle. Search again.", true);
+        }
+    }
+
+    private void ClearSession()
+    {
+        runner = null;
+        localSpinner = null;
+        opponent = PlayerRef.None;
+        displayedCountdown = 0;
+        activeInvite = null;
+    }
+
+    private void OnRunnerShutdown(NetworkRunner stoppedRunner, ShutdownReason reason)
+    {
+        if (stoppedRunner != runner || quitting || searchCancellation != null)
+        {
+            return;
+        }
+
+        ClearSession();
+        Debug.LogWarning($"BattleHour Fusion session ended: {reason}.", this);
+        ShowStatus("Connection lost. Search again to reconnect.", true);
+    }
+
+    private void ShowStatus(string message, bool canSearch)
+    {
         uI_InformText.text = message;
-
-        CreateAndJoinRoom();
+        uI_InformPanelGameobject.SetActive(true);
+        searchForGamesButtonGameobject.SetActive(canSearch && match.Kind == MatchKind.Quick);
+        if (friendAction)
+        {
+            friendAction.gameObject.SetActive(canSearch);
+            friendActionLabel.text = "Retry";
+        }
     }
 
-
-    public override void OnJoinedRoom()
+    private void ShowWaitingForOpponent()
     {
-
-        if (PhotonNetwork.CurrentRoom.PlayerCount == 1)
+        if (string.IsNullOrEmpty(activeInvite))
         {
-            uI_InformText.text = "Joined to " + PhotonNetwork.CurrentRoom.Name + ". Waiting for other players...";
+            ShowStatus(WaitingForOpponent, false);
+            return;
+        }
 
+        ShowStatus($"Waiting for your friend...\nInvite code: {activeInvite}", false);
+        friendActionLabel.text = "Copy invite code";
+        friendAction.gameObject.SetActive(true);
+    }
 
+    private void OnFriendActionClicked()
+    {
+        if (runner && runner.IsRunning && !string.IsNullOrEmpty(activeInvite) && !opponent.IsRealPlayer)
+        {
+            GUIUtility.systemCopyBuffer = activeInvite;
+            friendActionLabel.text = "Code copied";
         }
         else
         {
-            uI_InformText.text = "Joined to " + PhotonNetwork.CurrentRoom.Name;
-            StartCoroutine(DeactivateAfterSeconds(uI_InformPanelGameobject, 2.0f));
+            JoinRandomRoom();
         }
-
-        Debug.Log( " joined to "+ PhotonNetwork.CurrentRoom.Name);
     }
 
-
-    public override void OnPlayerEnteredRoom(Player newPlayer)
+    private static async Task StopRunner(NetworkRunner activeRunner)
     {
-        Debug.Log(newPlayer.NickName + " joined to "+ PhotonNetwork.CurrentRoom.Name+ " Player count "+ PhotonNetwork.CurrentRoom.PlayerCount);
-        uI_InformText.text = newPlayer.NickName + " joined to " + PhotonNetwork.CurrentRoom.Name + " Player count " + PhotonNetwork.CurrentRoom.PlayerCount;
-
-        StartCoroutine(DeactivateAfterSeconds(uI_InformPanelGameobject, 2.0f));
-
-
+        if (activeRunner && !activeRunner.IsShutdown)
+        {
+            await activeRunner.Shutdown();
+        }
     }
 
+    private void OnDestroy()
+    {
+        quitting = true;
+        if (searchCancellation != null)
+        {
+            searchCancellation.Cancel();
+        }
+        else
+        {
+            _ = StopRunner(runner);
+        }
+    }
 
-    public override void OnLeftRoom()
+    private void ReturnToLobby()
     {
         SceneLoader.Instance.LoadScene("Scene_Lobby");
     }
-
-
-    #endregion
-
-
-    #region PRIVATE Methods
-    void CreateAndJoinRoom()
-    {
-        string randomRoomName = "Room" + Random.Range(0,1000);
-
-        RoomOptions roomOptions = new RoomOptions();
-        roomOptions.MaxPlayers = 2;
-
-        //Creatin the room
-        PhotonNetwork.CreateRoom(randomRoomName,roomOptions);
-
-    }
-
-    IEnumerator DeactivateAfterSeconds(GameObject _gameObject, float _seconds)
-    {
-        yield return new WaitForSeconds(_seconds);
-        _gameObject.SetActive(false);
-
-    }
-
-
-    #endregion
-
-
-
 }

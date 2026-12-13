@@ -1,52 +1,68 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using Photon.Pun;
+﻿using Fusion;
 using TMPro;
+using UnityEngine;
 
-public class PlayerSetup : MonoBehaviourPun
+public class PlayerSetup : NetworkBehaviour
 {
-
     public TextMeshProUGUI playerNameText;
 
-    // Start is called before the first frame update
-    void Start()
+    [Networked]
+    public NetworkString<_32> PlayerName { get; set; }
+
+    [Networked] public NetworkBool ReadyForLaunch { get; set; }
+    [Networked] public TickTimer LaunchTimer { get; set; }
+    public bool HasLaunched { get; private set; }
+
+    private bool isLocalSpinner;
+    private MovementController movement;
+    private Rigidbody body;
+    private RigidbodyConstraints launchConstraints;
+    private Spinner spinner;
+
+    public override void Spawned()
     {
-        if (photonView.IsMine)
+        isLocalSpinner = Object.HasStateAuthority;
+        movement = GetComponent<MovementController>();
+        spinner = GetComponent<Spinner>();
+        movement.enabled = false;
+        movement.joystick.gameObject.SetActive(false);
+        spinner.enabled = false;
+
+        if (isLocalSpinner)
         {
-            //The player is local player. 
-            transform.GetComponent<MovementController>().enabled = true;
-            transform.GetComponent<MovementController>().joystick.gameObject.SetActive(true);
+            body = GetComponent<Rigidbody>();
+            launchConstraints = body.constraints;
+            body.constraints = RigidbodyConstraints.FreezeAll;
         }
-        else
+
+        if (playerNameText)
         {
-
-            //The player is remote player
-            transform.GetComponent<MovementController>().enabled = false;
-            transform.GetComponent<MovementController>().joystick.gameObject.SetActive(false);
-        }
-        SetPlayerName();
-    }
-
-    void SetPlayerName()
-    {
-
-        if (playerNameText != null)
-        {
-            if (photonView.IsMine)
+            playerNameText.richText = false;
+            if (isLocalSpinner)
             {
                 playerNameText.text = "YOU";
                 playerNameText.color = Color.red;
             }
-            else
-            {
-                playerNameText.text = photonView.Owner.NickName;
-
-            }
-
         }
-
     }
 
-   
+    public void Launch()
+    {
+        HasLaunched = true;
+        spinner.enabled = true;
+        if (isLocalSpinner)
+        {
+            body.constraints = launchConstraints;
+            movement.enabled = true;
+            movement.joystick.gameObject.SetActive(true);
+        }
+    }
+
+    public override void Render()
+    {
+        if (playerNameText && !isLocalSpinner)
+        {
+            playerNameText.text = PlayerName.ToString();
+        }
+    }
 }

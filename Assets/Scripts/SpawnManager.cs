@@ -1,56 +1,30 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using Fusion;
 using UnityEngine;
-using Photon.Pun;
 
-public class SpawnManager : MonoBehaviourPunCallbacks
+public class SpawnManager : MonoBehaviour
 {
-
     public GameObject[] playerPrefabs;
     public Transform[] spawnPositions;
 
-    // Start is called before the first frame update
-    void Start()
+    public PlayerSetup SpawnLocalSpinner(NetworkRunner runner, int spawnIndex)
     {
-        
-    }
+        int selectedSpinner = Mathf.Clamp(MultiplayerARSpinnerTopGame.SelectedSpinner, 0, playerPrefabs.Length - 1);
+        Transform spawnPoint = spawnPositions[spawnIndex];
+        string playerName = MultiplayerARSpinnerTopGame.PlayerName ?? "Player";
 
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
+        NetworkObject spinner = runner.Spawn(
+            playerPrefabs[selectedSpinner],
+            spawnPoint.position,
+            spawnPoint.rotation,
+            runner.LocalPlayer,
+            (_, spawnedSpinner) => spawnedSpinner.GetComponent<PlayerSetup>().PlayerName = playerName);
 
-
-    #region Photon Callback Methods
-    public override void OnJoinedRoom()
-    {
-        if (PhotonNetwork.IsConnectedAndReady)
+        if (!spinner)
         {
-
-            object playerSelectionNumber;
-            if (PhotonNetwork.LocalPlayer.CustomProperties.TryGetValue(MultiplayerARSpinnerTopGame.PLAYER_SELECTION_NUMBER, out playerSelectionNumber))
-            {
-                Debug.Log("Player selection number is "+ (int)playerSelectionNumber);
-
-                int randomSpawnPoint = Random.Range(0, spawnPositions.Length-1);
-                Vector3 instantiatePosition = spawnPositions[randomSpawnPoint].position;
-
-
-                PhotonNetwork.Instantiate(playerPrefabs[(int)playerSelectionNumber].name, instantiatePosition, Quaternion.identity);
-
-            }
-
-
+            throw new System.InvalidOperationException("Fusion could not spawn the selected spinner.");
         }
 
-
-       
+        runner.SetPlayerObject(runner.LocalPlayer, spinner);
+        return spinner.GetComponent<PlayerSetup>();
     }
-
-
-    #endregion
-
-
-
 }

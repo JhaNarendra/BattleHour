@@ -1,0 +1,62 @@
+<svg id="spinner-blueprint" xmlns="http://www.w3.org/2000/svg" width="1050" height="438" viewBox="0 0 1050 438" role="img" aria-labelledby="blue-title blue-desc">
+        <title id="blue-title">Rivet body, assembly stack, and tip interface</title>
+        <desc id="blue-desc">Front side and plan views label the axis, contact span, low ride height, face cap, collider body, replaceable tip, socket, and arena surface.</desc>
+        <defs>
+          <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M 22 0 H 0 V 22" fill="none" stroke="#20374c" stroke-width="1"/></pattern>
+          <marker id="dimension" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse"><path d="M6 3 0 0 0 6Z" fill="#92bedc"/></marker>
+        </defs>
+        <rect width="1050" height="438" fill="#111e2c"/>
+        <rect width="1050" height="438" fill="url(#grid)"/>
+        <g fill="none" stroke="#3b5a71"><path d="M368 24v386M753 24v386"/></g>
+        <g font-family="Consolas, monospace" font-size="13" font-weight="700" letter-spacing="1.2" fill="#a7d9f7">
+          <text x="24" y="37">PLAN VIEW</text><text x="393" y="37">EXPLODED SIDE VIEW</text><text x="777" y="37">ASSEMBLED SIDE VIEW</text>
+        </g>
+        <g fill="none" stroke="#527898" stroke-dasharray="6 5"><path d="M169 65v280M30 211h281M518 70v321M891 110v258"/></g>
+        <g stroke="#a1dcfc" stroke-width="1.6">
+          <path fill="#1d3953" d="M169 103 C194 103 219 121 216 142 C214 153 229 173 243 177 C276 184 286 210 278 238 C270 268 243 280 219 265 C207 257 189 263 178 281 C158 310 134 311 110 296 C84 280 82 252 106 231 C116 222 113 197 100 182 C81 158 87 131 113 116 C133 104 153 108 163 120 C169 129 176 124 177 115 Z"/>
+          <circle cx="169" cy="211" r="63" fill="#16314b"/><circle cx="169" cy="211" r="36" fill="#1c3f59"/>
+          <circle cx="169" cy="211" r="17" fill="#112639"/>
+          <circle cx="169" cy="211" r="109" fill="none" stroke="#537b96" stroke-dasharray="4 6"/>
+        </g>
+        <g stroke="#ffd087" stroke-width="2" fill="none">
+          <path d="M102 125Q120 109 148 112M278 221Q276 249 254 265M109 294Q88 280 90 255"/>
+          <path d="M90 274 56 324 26 324"/>
+        </g>
+        <g fill="#cee6f7" font-family="Segoe UI, sans-serif" font-size="14">
+          <text x="26" y="343">Three contact lobes</text>
+          <text x="170" y="393" text-anchor="middle">Contact span</text>
+        </g>
+        <g fill="none" stroke="#92bedc"><path d="M62 322v49M277 285v86"/><path d="M62 367h215" marker-start="url(#dimension)" marker-end="url(#dimension)"/></g>
+        <g stroke="#a1dcfc" stroke-width="1.6">
+          <path fill="#1c3f59" d="M457 111 473 92h90l16 19v13H457Z"/>
+          <path fill="#254765" d="M434 177 453 156h130l19 21v27l-27 13H461l-27-13Z"/>
+          <path d="M434 184h168M500 218v17h36v-17" fill="none"/>
+          <path fill="#1b4562" d="M505 273h26v13l16 18v20l-16 14-7 25h-12l-7-25-16-14v-20l16-18Z"/>
+        </g>
+        <path d="M518 261v-20" stroke="#92bedc" stroke-width="1.5" marker-end="url(#dimension)"/>
+        <g stroke="#79b4d7" fill="none"><path d="M576 105h33M601 186h14M536 234h78M548 311h67"/></g>
+        <g fill="#e0f0fc" font-family="Segoe UI, sans-serif" font-size="14">
+          <text x="616" y="106">Face cap</text><text x="616" y="124" fill="#adc4d9">Cosmetic surface</text>
+          <text x="620" y="187">Fixed body</text><text x="620" y="205" fill="#adc4d9">Contact geometry</text>
+          <text x="620" y="236">Shared socket</text>
+          <text x="620" y="311">Swappable tip</text><text x="620" y="329" fill="#adc4d9">Movement tradeoff</text>
+        </g>
+        <g stroke="#a1dcfc" stroke-width="1.6">
+          <path fill="#254765" d="M794 222 813 204h156l19 18v25l-26 11H820l-26-11Z"/>
+          <path fill="#1c3f59" d="M828 203 847 183h88l19 20Z"/>
+          <path d="M795 231h192" fill="none"/>
+          <path fill="#1b4562" d="M879 258h24v14l16 15v13l-16 12-8 24h-8l-8-24-16-12v-13l16-15Z"/>
+        </g>
+        <g fill="none" stroke="#92bedc">
+          <path d="M771 337h250"/>
+          <path d="M989 221h24M1009 223v112" marker-start="url(#dimension)" marker-end="url(#dimension)"/>
+          <path d="M891 147h57M952 237l31 32h30"/>
+        </g>
+        <circle cx="891" cy="337" r="4" fill="#ffd087"/>
+        <g fill="#cee6f7" font-family="Segoe UI, sans-serif" font-size="14">
+          <text x="951" y="151">Spin axis</text>
+          <text x="924" y="286">Ride height</text>
+          <text x="778" y="358">Arena surface</text>
+          <text x="891" y="390" text-anchor="middle">Tip contact point</text>
+        </g>
+      </svg>

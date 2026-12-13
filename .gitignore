@@ -10,6 +10,21 @@
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
 
+# Local Unity recovery scenes
+/Assets/_Recovery/
+
+# Local Firebase client configuration
+/Assets/Resources/BattleHourFirebase.json
+/Assets/Resources/BattleHourFirebase.json.meta
+
+# Download and import the Photon Fusion SDK separately for this public repository
+/Assets/Photon/Fusion/
+/Assets/Photon/Fusion.meta
+/Assets/Photon/FusionRealtime/
+/Assets/Photon/FusionRealtime.meta
+/Assets/Photon/PhotonLibs/netstandard2.0/
+/Assets/Photon/PhotonLibs/netstandard2.0.meta
+
 # MemoryCaptures can get excessive in size.
 # They also could contain extremely sensitive data
 /[Mm]emoryCaptures/
