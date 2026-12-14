@@ -8,6 +8,9 @@ public class MovementController : MonoBehaviour
     public float tiltAmount = 10f;
 
     private Rigidbody body;
+    private SpinnerLoadout loadout;
+    private Transform practiceTarget;
+    public float SteeringEffort { get; private set; }
 
     private void Awake()
     {
@@ -16,20 +19,34 @@ public class MovementController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        float horizontal = joystick.Horizontal;
-        float vertical = joystick.Vertical;
-        body.MoveRotation(Quaternion.Euler(vertical * speed * tiltAmount, 0, -horizontal * speed * tiltAmount));
+        Vector2 input = practiceTarget ? PracticeInput() : new Vector2(joystick.Horizontal, joystick.Vertical);
+        SteeringEffort = Mathf.Clamp01(input.magnitude);
+        body.MoveRotation(Quaternion.Euler(input.y * speed * tiltAmount, 0, -input.x * speed * tiltAmount));
 
-        Vector3 direction = transform.right * horizontal + transform.forward * vertical;
-        if (direction == Vector3.zero)
+        if (SteeringEffort < 0.03f)
         {
             return;
         }
 
-        Vector3 velocityChange = direction.normalized * speed - body.linearVelocity;
-        velocityChange.x = Mathf.Clamp(velocityChange.x, -maxVelocityChange, maxVelocityChange);
+        Vector3 direction = new(input.x, 0f, input.y);
+        Vector3 velocityChange = direction * speed - body.linearVelocity;
         velocityChange.y = 0f;
-        velocityChange.z = Mathf.Clamp(velocityChange.z, -maxVelocityChange, maxVelocityChange);
-        body.AddForce(velocityChange, ForceMode.Acceleration);
+        float acceleration = Mathf.Lerp(0.55f, 1.8f, loadout.Steering / 5f);
+        body.AddForce(Vector3.ClampMagnitude(velocityChange * acceleration, maxVelocityChange), ForceMode.Acceleration);
+    }
+
+    public void Configure(SpinnerLoadout spinnerLoadout, Transform botTarget)
+    {
+        loadout = spinnerLoadout;
+        practiceTarget = botTarget;
+    }
+
+    private Vector2 PracticeInput()
+    {
+        Vector3 offset = practiceTarget.position - transform.position;
+        Vector2 toward = new(offset.x, offset.z);
+        float sweep = Mathf.SmoothStep(0f, 0.65f, Mathf.PingPong(Time.time / 1.8f, 1f));
+        Vector2 tangent = new(-toward.y, toward.x);
+        return (toward.normalized + tangent.normalized * sweep).normalized * 0.8f;
     }
 }

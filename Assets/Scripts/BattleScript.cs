@@ -11,14 +11,7 @@ public class BattleScript : NetworkBehaviour
     [SerializeField] private Image spinSpeedBar_Image;
     [SerializeField] private TextMeshProUGUI spinSpeedRatio_Text;
 
-    [SerializeField] private float common_Damage_Coefficient = 0.04f;
-    [SerializeField] private bool isDefender;
-
-    [Header("Player Type Damage Coefficients")]
-    [SerializeField] private float doDamage_Coefficient_Attacker = 10f;
-    [SerializeField] private float getDamaged_Coefficient_Attacker = 1.2f;
-    [SerializeField] private float doDamage_Coefficient_Defender = 0.75f;
-    [SerializeField] private float getDamaged_Coefficient_Defender = 0.2f;
+    [SerializeField] private int bodyIndex;
 
     [Networked] public float SpinSpeed { get; private set; }
     [Networked] public float TravelSpeed { get; private set; }
@@ -39,7 +32,7 @@ public class BattleScript : NetworkBehaviour
         liveConstraints = body.constraints;
         movement = GetComponent<MovementController>();
         playerSetup = GetComponent<PlayerSetup>();
-        initialSpinSpeed = isDefender ? 4400f : spinnerScript.spinSpeed;
+        initialSpinSpeed = spinnerScript.spinSpeed;
     }
 
     public override void Spawned()
@@ -59,7 +52,6 @@ public class BattleScript : NetworkBehaviour
             return;
         }
 
-        TravelSpeed = body.linearVelocity.magnitude;
         if (RespawnTimer.Expired(Runner))
         {
             RespawnTimer = TickTimer.None;
@@ -68,32 +60,48 @@ public class BattleScript : NetworkBehaviour
             body.rotation = Quaternion.identity;
             movement.enabled = true;
         }
+
+        if (SpinSpeed > 0f)
+        {
+            TravelSpeed = PlanarSpeed(body.linearVelocity);
+            SpinnerLoadout loadout = new(bodyIndex, playerSetup.Tip);
+            float friction = Mathf.Lerp(115f, 43f, loadout.Efficiency / 5f);
+            float steeringDrain = playerSetup.Tip == SpinnerTip.Grip ? 24f : 12f;
+            LoseSpin((friction + steeringDrain * movement.SteeringEffort) * Runner.DeltaTime);
+        }
     }
 
     private void OnCollisionEnter(Collision collision)
     {
         if (!Object || !Object.IsValid || !Object.HasStateAuthority || !playerSetup.HasLaunched || SpinSpeed <= 0f ||
             collision.rigidbody == null || !collision.rigidbody.TryGetComponent(out BattleScript opponent) ||
-            !opponent.Object || !opponent.Object.IsValid || !opponent.playerSetup.HasLaunched || opponent.SpinSpeed <= 0f ||
-            opponent.TravelSpeed <= body.linearVelocity.magnitude)
+            !opponent.Object || !opponent.Object.IsValid || !opponent.playerSetup.HasLaunched || opponent.SpinSpeed <= 0f)
         {
             return;
         }
 
-        float attack = opponent.isDefender ? opponent.doDamage_Coefficient_Defender : opponent.doDamage_Coefficient_Attacker;
-        float defense = isDefender ? getDamaged_Coefficient_Defender : getDamaged_Coefficient_Attacker;
-        float damage = opponent.TravelSpeed * 3600f * opponent.common_Damage_Coefficient * attack * defense;
-        if (!isDefender && damage > 1000f)
+        float closingSpeed = PlanarSpeed(collision.relativeVelocity);
+        if (closingSpeed < 0.3f || opponent.TravelSpeed < 0.25f)
         {
-            damage = 400f;
+            return;
         }
+        float impact = Mathf.Lerp(0.7f, 1.5f, SpinnerBody.Get(opponent.bodyIndex).Impact / 5f);
+        float received = Mathf.Lerp(1.2f, 0.65f, SpinnerBody.Get(bodyIndex).Stability / 5f);
+        LoseSpin(Mathf.Min(560f, closingSpeed * 135f * impact * received));
+    }
 
-        SpinSpeed -= damage;
-        if (SpinSpeed < 100f)
+    private static float PlanarSpeed(Vector3 velocity) => new Vector2(velocity.x, velocity.z).magnitude;
+
+    private void LoseSpin(float damage)
+    {
+        SpinSpeed = Mathf.Max(0f, SpinSpeed - damage);
+        if (SpinSpeed <= 0f)
         {
-            SpinSpeed = 0f;
             TravelSpeed = 0f;
-            RespawnTimer = TickTimer.CreateFromSeconds(Runner, 8f);
+            if (!playerSetup.IsPractice)
+            {
+                RespawnTimer = TickTimer.CreateFromSeconds(Runner, 8f);
+            }
             movement.enabled = false;
             body.constraints = RigidbodyConstraints.None;
             body.linearVelocity = Vector3.zero;
@@ -113,7 +121,7 @@ public class BattleScript : NetworkBehaviour
             uI_3D_Gameobject.SetActive(isAlive);
         }
 
-        if (Object.HasStateAuthority)
+        if (Object.HasStateAuthority && !playerSetup.IsPractice)
         {
             RenderRespawnPanel(isAlive);
         }

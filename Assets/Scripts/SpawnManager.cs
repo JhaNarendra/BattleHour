@@ -8,23 +8,34 @@ public class SpawnManager : MonoBehaviour
 
     public PlayerSetup SpawnLocalSpinner(NetworkRunner runner, int spawnIndex)
     {
-        int selectedSpinner = Mathf.Clamp(MultiplayerARSpinnerTopGame.SelectedSpinner, 0, playerPrefabs.Length - 1);
+        SpinnerLoadout loadout = new(MultiplayerARSpinnerTopGame.SelectedSpinner, PlayerProfiles.EquippedTip);
+        PlayerSetup spinner = SpawnSpinner(runner, spawnIndex, loadout, false);
+        runner.SetPlayerObject(runner.LocalPlayer, spinner.Object);
+        return spinner;
+    }
+
+    public PlayerSetup SpawnSpinner(NetworkRunner runner, int spawnIndex, SpinnerLoadout loadout, bool practice, Transform botTarget = null)
+    {
         Transform spawnPoint = spawnPositions[spawnIndex];
-        string playerName = MultiplayerARSpinnerTopGame.PlayerName ?? "Player";
+        string playerName = botTarget ? "PRACTICE BOT" : MultiplayerARSpinnerTopGame.PlayerName ?? "Player";
 
         NetworkObject spinner = runner.Spawn(
-            playerPrefabs[selectedSpinner],
+            playerPrefabs[loadout.BodyIndex],
             spawnPoint.position,
             spawnPoint.rotation,
             runner.LocalPlayer,
-            (_, spawnedSpinner) => spawnedSpinner.GetComponent<PlayerSetup>().PlayerName = playerName);
+            (_, spawnedSpinner) =>
+            {
+                PlayerSetup setup = spawnedSpinner.GetComponent<PlayerSetup>();
+                setup.PlayerName = playerName;
+                setup.Configure(loadout, practice, botTarget);
+            });
 
         if (!spinner)
         {
             throw new System.InvalidOperationException("Fusion could not spawn the selected spinner.");
         }
 
-        runner.SetPlayerObject(runner.LocalPlayer, spinner);
         return spinner.GetComponent<PlayerSetup>();
     }
 }

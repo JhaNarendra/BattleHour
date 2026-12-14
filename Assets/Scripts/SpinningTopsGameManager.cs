@@ -31,9 +31,19 @@ public class SpinningTopsGameManager : MonoBehaviour
     private PlayerSetup localSpinner;
     private bool quitting;
     private int displayedCountdown;
+    private SpinnerPractice practice;
 
     private void Start()
     {
+        if (MultiplayerARSpinnerTopGame.PracticeLoadout is SpinnerLoadout loadout)
+        {
+            MultiplayerARSpinnerTopGame.PracticeLoadout = null;
+            searchForGamesButtonGameobject.SetActive(false);
+            practice = gameObject.AddComponent<SpinnerPractice>();
+            practice.Begin(spawnManager, loadout, uI_InformPanelGameobject, uI_InformText,
+                (RectTransform)searchForGamesButtonGameobject.transform);
+            return;
+        }
         match = MultiplayerARSpinnerTopGame.Match;
         if (match.Kind == MatchKind.Quick)
         {
@@ -54,7 +64,7 @@ public class SpinningTopsGameManager : MonoBehaviour
 
     public async void JoinRandomRoom()
     {
-        if (quitting || runner || searchCancellation != null)
+        if (practice || quitting || runner || searchCancellation != null)
         {
             return;
         }
@@ -85,7 +95,7 @@ public class SpinningTopsGameManager : MonoBehaviour
                     SessionName = isPrivate ? $"friend-{roomCode}" : null,
                     IsVisible = !isPrivate,
                     EnableClientSessionCreation = !joiningFriend,
-                    CustomPhotonAppSettings = joiningFriend ? RegionalSettings.ForInvite(match.Region) : null,
+                    CustomPhotonAppSettings = RegionalSettings.ForMatch(joiningFriend ? match.Region : null),
                     SceneManager = attempt.gameObject.AddComponent<NetworkSceneManagerDefault>(),
                     StartGameCancellationToken = cancellation.Token
                 });
@@ -144,6 +154,11 @@ public class SpinningTopsGameManager : MonoBehaviour
 
     public async void OnQuitMatchButtonClicked()
     {
+        if (practice)
+        {
+            practice.ExitToGarage();
+            return;
+        }
         if (quitting)
         {
             return;

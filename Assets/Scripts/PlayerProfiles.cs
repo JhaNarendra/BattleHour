@@ -16,6 +16,63 @@ public static class PlayerProfiles
     public static string SavedGuestName => PlayerPrefs.GetString(GuestNameKey);
     public static bool SignedIn => session != null;
     public static bool CloudConfigured => Cloud != null;
+    private static string LocalLoadoutKey => "battlehour.loadout." + (session == null ? "guest" : "account." + session.UserId);
+    public static SpinnerTip EquippedTip
+    {
+        get
+        {
+            var tip = (SpinnerTip)PlayerPrefs.GetInt(LocalLoadoutKey + ".tip");
+            return IsTipUnlocked(tip) ? tip : SpinnerTip.Standard;
+        }
+    }
+
+    public static int PartChoices
+    {
+        get
+        {
+            int earned = Mathf.Clamp(PlayerPrefs.GetInt(LocalLoadoutKey + ".practice"), 0, 2);
+            return Mathf.Max(0, earned - (IsTipUnlocked(SpinnerTip.Grip) ? 1 : 0) - (IsTipUnlocked(SpinnerTip.Glide) ? 1 : 0));
+        }
+    }
+
+    public static bool IsTipUnlocked(SpinnerTip tip) => tip switch
+    {
+        SpinnerTip.Standard => true,
+        SpinnerTip.Grip or SpinnerTip.Glide => PlayerPrefs.GetInt(LocalLoadoutKey + ".unlocked." + tip) == 1,
+        _ => false
+    };
+
+    public static void CompletePractice()
+    {
+        string key = LocalLoadoutKey + ".practice";
+        PlayerPrefs.SetInt(key, Mathf.Min(2, PlayerPrefs.GetInt(key) + 1));
+        PlayerPrefs.Save();
+    }
+
+    public static bool TryUnlockTip(SpinnerTip tip)
+    {
+        if (tip is not (SpinnerTip.Grip or SpinnerTip.Glide) || IsTipUnlocked(tip) || PartChoices == 0)
+        {
+            return false;
+        }
+
+        PlayerPrefs.SetInt(LocalLoadoutKey + ".unlocked." + tip, 1);
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    public static bool EquipLoadout(SpinnerLoadout loadout)
+    {
+        if (!IsTipUnlocked(loadout.Tip))
+        {
+            return false;
+        }
+
+        RememberSpinner(loadout.BodyIndex);
+        PlayerPrefs.SetInt(LocalLoadoutKey + ".tip", (int)loadout.Tip);
+        PlayerPrefs.Save();
+        return true;
+    }
 
     private static FirebasePlayerAccount Cloud
     {

@@ -133,7 +133,7 @@ public class LobbyManager : MonoBehaviour
         ActionButton("Quick Match", true, OnQuickMatchButtonClicked);
         ActionButton("Invite a Friend", false, () => ChooseSpinner(FriendMatch.CreatePrivate()));
         ActionButton("Enter Invite Code", false, ShowJoinForm);
-        Copy("Choose your spinner to open a private room and get a code.");
+        ActionButton("Garage", false, () => ChooseSpinner(default, true), 65);
         ActionButton("Player Profile", false, ShowProfile, 65);
         if (!PlayerProfiles.SignedIn)
         {
@@ -161,7 +161,7 @@ public class LobbyManager : MonoBehaviour
         FeedbackLine();
     }
 
-    private void ChooseSpinner(FriendMatch match)
+    private void ChooseSpinner(FriendMatch match, bool openingGarage = false)
     {
         if (busy || loadingScene || string.IsNullOrEmpty(MultiplayerARSpinnerTopGame.PlayerName))
         {
@@ -169,6 +169,7 @@ public class LobbyManager : MonoBehaviour
         }
         loadingScene = true;
         MultiplayerARSpinnerTopGame.Match = match;
+        MultiplayerARSpinnerTopGame.OpeningGarage = openingGarage;
         SceneLoader.Instance.LoadScene("Scene_PlayerSelection");
     }
 
@@ -178,7 +179,7 @@ public class LobbyManager : MonoBehaviour
         Copy(PlayerProfiles.SignedIn ? "Saved to your account." : "Saved on this device.", 52);
         InputField name = Field("Player name", InputField.ContentType.Standard, 24, MultiplayerARSpinnerTopGame.PlayerName);
         int spinner = MultiplayerARSpinnerTopGame.SelectedSpinner;
-        Copy(spinner < 2 ? $"Last spinner  /  Attacker {spinner + 1}" : $"Last spinner  /  Defender {spinner - 1}", 55);
+        Copy($"Equipped  /  {SpinnerBody.Get(spinner).Name} · {PlayerProfiles.EquippedTip}", 55);
         ActionButton("Save Profile", true, () => RunAccountAction(async () =>
         {
             await PlayerProfiles.RenameAsync(name.text);

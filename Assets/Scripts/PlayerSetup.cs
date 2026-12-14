@@ -12,6 +12,9 @@ public class PlayerSetup : NetworkBehaviour
     [Networked] public NetworkBool ReadyForLaunch { get; set; }
     [Networked] public TickTimer LaunchTimer { get; set; }
     public bool HasLaunched { get; private set; }
+    public bool IsPractice { get; private set; }
+    public bool IsPracticeBot { get; private set; }
+    public SpinnerTip Tip { get; private set; }
 
     private bool isLocalSpinner;
     private MovementController movement;
@@ -38,7 +41,7 @@ public class PlayerSetup : NetworkBehaviour
         if (playerNameText)
         {
             playerNameText.richText = false;
-            if (isLocalSpinner)
+            if (isLocalSpinner && !IsPracticeBot)
             {
                 playerNameText.text = "YOU";
                 playerNameText.color = Color.red;
@@ -54,13 +57,32 @@ public class PlayerSetup : NetworkBehaviour
         {
             body.constraints = launchConstraints;
             movement.enabled = true;
-            movement.joystick.gameObject.SetActive(true);
+            movement.joystick.gameObject.SetActive(!IsPracticeBot);
         }
+    }
+
+    public void Configure(SpinnerLoadout loadout, bool practice, Transform botTarget)
+    {
+        Tip = loadout.Tip;
+        IsPractice = practice;
+        IsPracticeBot = botTarget != null;
+        GetComponent<MovementController>().Configure(loadout, botTarget);
+    }
+
+    public void FreezePractice()
+    {
+        HasLaunched = false;
+        movement.enabled = false;
+        movement.joystick.gameObject.SetActive(false);
+        spinner.enabled = false;
+        body.linearVelocity = Vector3.zero;
+        body.angularVelocity = Vector3.zero;
+        body.constraints = RigidbodyConstraints.FreezeAll;
     }
 
     public override void Render()
     {
-        if (playerNameText && !isLocalSpinner)
+        if (playerNameText && (!isLocalSpinner || IsPracticeBot))
         {
             playerNameText.text = PlayerName.ToString();
         }

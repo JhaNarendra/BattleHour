@@ -4,10 +4,14 @@ namespace BattleHour
 {
     public static class RegionalSettings
     {
-        public static FusionAppSettings ForInvite(string region)
+        public static FusionAppSettings ForMatch(string region)
         {
             FusionAppSettings settings = PhotonAppSettings.Global.AppSettings.GetCopy();
-            settings.FixedRegion = region;
+            settings.AppVersion = "0.3-loadouts";
+            if (!string.IsNullOrEmpty(region))
+            {
+                settings.FixedRegion = region;
+            }
             return settings;
         }
     }
